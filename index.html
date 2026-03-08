@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>QuantView Pro</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+
+body{
+background:#0b0e11;
+color:#e5e7eb;
+font-family:'JetBrains Mono', monospace;
+}
+
+.card{
+background:#151a21;
+border:1px solid #1f2937;
+}
+
+.loader{
+border:3px solid #1f2937;
+border-top:3px solid #10b981;
+border-radius:50%;
+width:24px;
+height:24px;
+animation:spin 1s linear infinite;
+}
+
+@keyframes spin{
+0%{transform:rotate(0deg)}
+100%{transform:rotate(360deg)}
+}
+
+</style>
+
+</head>
+
+<body class="p-8">
+
+<div class="max-w-7xl mx-auto">
+
+<!-- HEADER -->
+
+<div class="flex justify-between items-center mb-8">
+
+<div>
+<h1 class="text-3xl font-bold text-emerald-500">
+QUANTVIEW <span class="text-white">PRO</span>
+</h1>
+
+<p class="text-xs text-gray-500">
+AI Powered Stock Intelligence
+</p>
+</div>
+
+<div class="flex gap-2">
+
+<input id="tickerInput"
+placeholder="RELIANCE.NS"
+class="bg-gray-900 border border-gray-700 rounded px-4 py-2">
+
+<button onclick="fetchStockData()"
+id="searchBtn"
+class="bg-emerald-500 text-black px-6 py-2 rounded font-bold">
+
+ANALYZE
+
+</button>
+
+</div>
+
+</div>
+
+<!-- DASHBOARD -->
+
+<div id="dashboard" class="grid grid-cols-1 lg:grid-cols-4 gap-6 hidden">
+
+<!-- LEFT -->
+
+<div class="lg:col-span-3 space-y-6">
+
+<!-- STATS -->
+
+<div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+
+<div class="card p-4 rounded">
+
+<p class="text-xs text-gray-400">CURRENT PRICE</p>
+<h2 id="price" class="text-2xl font-bold">₹0</h2>
+
+</div>
+
+<div class="card p-4 rounded">
+
+<p class="text-xs text-gray-400">SIGNAL</p>
+<h2 id="signal" class="text-2xl font-bold">HOLD</h2>
+
+</div>
+
+<div class="card p-4 rounded">
+
+<p class="text-xs text-gray-400">SUPPORT</p>
+<h2 id="support">0</h2>
+
+</div>
+
+<div class="card p-4 rounded">
+
+<p class="text-xs text-gray-400">RESISTANCE</p>
+<h2 id="resistance">0</h2>
+
+</div>
+
+</div>
+
+<!-- CHART -->
+
+<div class="card p-6 rounded h-[420px]">
+
+<canvas id="chart"></canvas>
+
+</div>
+
+</div>
+
+<!-- RIGHT -->
+
+<div class="space-y-6">
+
+<!-- TRADE BOX -->
+
+<div class="card p-5 rounded">
+
+<h3 class="text-emerald-400 text-sm mb-4">
+Trade Setup
+</h3>
+
+<div class="space-y-3">
+
+<div>
+<p class="text-xs text-gray-400">ENTRY</p>
+<p id="entry" class="text-lg font-bold">0</p>
+</div>
+
+<div>
+<p class="text-xs text-red-400">STOP LOSS</p>
+<p id="sl" class="text-lg font-bold text-red-400">0</p>
+</div>
+
+<div>
+<p class="text-xs text-emerald-400">TAKE PROFIT</p>
+<p id="tp" class="text-lg font-bold text-emerald-400">0</p>
+</div>
+
+</div>
+
+</div>
+
+<!-- TECHNICAL -->
+
+<div class="card p-5 rounded">
+
+<h3 class="text-sm mb-4">
+Indicators
+</h3>
+
+<div class="flex justify-between">
+<span>RSI</span>
+<span id="rsi">0</span>
+</div>
+
+<div class="flex justify-between">
+<span>MACD</span>
+<span id="macd">0</span>
+</div>
+
+<div class="flex justify-between">
+<span>ATR</span>
+<span id="atr">0</span>
+</div>
+
+</div>
+
+<!-- FORECAST -->
+
+<div class="card p-5 rounded">
+
+<h3 class="text-emerald-400 text-sm mb-4">
+7 Day AI Prediction
+</h3>
+
+<div id="forecast"></div>
+
+</div>
+
+</div>
+
+</div>
+
+<!-- STATUS -->
+
+<div id="status" class="text-center mt-20 text-gray-500">
+Enter a stock ticker to analyze.
+</div>
+
+</div>
+
+<script>
+
+let chart
+
+async function fetchStockData(){
+
+let ticker=document.getElementById("tickerInput").value
+
+if(!ticker)return
+
+let btn=document.getElementById("searchBtn")
+btn.innerHTML=`<div class="loader"></div>`
+
+try{
+
+let res=await fetch(`http://127.0.0.1:8000/api/stock/${ticker}`)
+let data=await res.json()
+
+document.getElementById("dashboard").classList.remove("hidden")
+document.getElementById("status").style.display="none"
+
+document.getElementById("price").innerText="₹"+data.live.currentPrice
+
+let signal=data.signal.action
+let signalElem=document.getElementById("signal")
+
+signalElem.innerText=signal
+signalElem.style.color=data.signal.color
+
+document.getElementById("support").innerText=data.trade_setup.support
+document.getElementById("resistance").innerText=data.trade_setup.resistance
+
+document.getElementById("entry").innerText="₹"+data.trade_setup.entry
+document.getElementById("sl").innerText="₹"+data.trade_setup.stop_loss
+document.getElementById("tp").innerText="₹"+data.trade_setup.take_profit
+
+document.getElementById("rsi").innerText=data.indicators.rsi
+document.getElementById("macd").innerText=data.indicators.macd
+document.getElementById("atr").innerText=data.indicators.atr
+
+let forecast=document.getElementById("forecast")
+forecast.innerHTML=""
+
+data.forecast.forEach((p,i)=>{
+
+forecast.innerHTML+=`
+<div class="flex justify-between border-b border-gray-800 text-xs py-1">
+<span>Day ${i+1}</span>
+<span>₹${p}</span>
+</div>
+`
+
+})
+
+drawChart(data.chart)
+
+}catch(err){
+
+document.getElementById("status").innerHTML="Error loading data"
+
+}
+
+btn.innerHTML="ANALYZE"
+
+}
+
+function drawChart(chartData){
+
+let ctx=document.getElementById("chart")
+
+if(chart) chart.destroy()
+
+chart=new Chart(ctx,{
+
+type:"line",
+
+data:{
+
+labels:chartData.dates,
+
+datasets:[{
+
+data:chartData.prices,
+
+borderColor:"#10b981",
+
+borderWidth:2,
+
+pointRadius:0,
+
+fill:true,
+
+backgroundColor:"rgba(16,185,129,0.1)"
+
+}]
+
+},
+
+options:{
+
+responsive:true,
+
+maintainAspectRatio:false,
+
+plugins:{legend:{display:false}}
+
+}
+
+})
+
+}
+
+</script>
+
+</body>
+</html>
